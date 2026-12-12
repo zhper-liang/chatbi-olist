@@ -1,0 +1,188 @@
+:root {
+  --bi-bg: #f6f8fb;
+  --bi-surface: #ffffff;
+  --bi-border: #e5e9f2;
+  --bi-text: #0f172a;
+  --bi-text-muted: #64748b;
+  --bi-accent: #2563eb;
+  --bi-accent-soft: #eff6ff;
+  --bi-radius: 12px;
+  --bi-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bi-bg);
+  color: var(--bi-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bi-mono {
+  font-family: var(--bi-mono);
+}
+
+.bi-card {
+  background: var(--bi-surface);
+  border: 1px solid var(--bi-border);
+  border-radius: var(--bi-radius);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Markdown Typography */
+.bi-markdown {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--bi-text);
+  word-break: break-word;
+}
+
+.bi-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.bi-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+.bi-markdown h1,
+.bi-markdown h2,
+.bi-markdown h3,
+.bi-markdown h4 {
+  color: #0f172a;
+  font-weight: 600;
+  margin: 16px 0 8px;
+  line-height: 1.35;
+}
+
+.bi-markdown h1 {
+  font-size: 20px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--bi-border);
+}
+
+.bi-markdown h2 {
+  font-size: 17px;
+}
+
+.bi-markdown h3 {
+  font-size: 15px;
+}
+
+.bi-markdown p {
+  margin: 0 0 10px;
+}
+
+.bi-markdown ul,
+.bi-markdown ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.bi-markdown li {
+  margin-bottom: 4px;
+}
+
+.bi-markdown code {
+  font-family: var(--bi-mono);
+  font-size: 12.5px;
+  background: #f1f5f9;
+  color: #1e293b;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.bi-markdown pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.bi-markdown pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.bi-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.bi-markdown th,
+.bi-markdown td {
+  border: 1px solid var(--bi-border);
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.bi-markdown th {
+  background: #f8fafc;
+  font-weight: 600;
+  color: #334155;
+}
+
+.bi-markdown blockquote {
+  margin: 10px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--bi-accent);
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 0 6px 6px 0;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Print stylesheet for executive reports PDF export */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .print-report-container {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+}

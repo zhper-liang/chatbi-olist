@@ -14,7 +14,12 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from app.api import admin as admin_api
 from app.api import auth as auth_api
 from app.api import conversations as conversations_api
+from app.api import datasets as datasets_api
 from app.api import health as health_api
+from app.api import monitors as monitors_api
+from app.api import reports as reports_api
+from app.api import runs as runs_api
+from app.api import semantic as semantic_api
 from app.core.config import get_settings
 from app.core.database import dispose_async_engine
 from app.core.errors import register_exception_handlers
@@ -70,6 +75,11 @@ def create_app() -> FastAPI:
     app.include_router(health_api.router)
     app.include_router(auth_api.router)
     app.include_router(conversations_api.router)
+    app.include_router(runs_api.router)
+    app.include_router(datasets_api.router)
+    app.include_router(reports_api.router)
+    app.include_router(monitors_api.router)
+    app.include_router(semantic_api.router)
     app.include_router(admin_api.router)
 
     Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)

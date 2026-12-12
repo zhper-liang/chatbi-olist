@@ -1,0 +1,79 @@
+{%- set group_cols = [] -%}
+{%- if time_bucket_expr -%}
+{%- set _ = group_cols.append('time_bucket') -%}
+{%- endif -%}
+{%- for dim in dimensions -%}
+{%- set _ = group_cols.append(dim) -%}
+{%- endfor -%}
+{%- if as_subquery -%}
+SELECT
+{%- for col in group_cols %}
+    {{ col }},
+{%- endfor %}
+    SUM(CASE WHEN order_cnt >= 2 THEN 1.0 ELSE 0.0 END) / NULLIF(COUNT(*), 0) AS {{ metric_name }}
+FROM (
+    SELECT
+{%- if time_bucket_expr %}
+        {{ time_bucket_expr }} AS time_bucket,
+{%- endif %}
+{%- for dim in dimensions %}
+        {{ dim }},
+{%- endfor %}
+        customer_unique_id,
+        COUNT(DISTINCT order_id) AS order_cnt
+    FROM dw.order_detail
+{%- if where_clauses %}
+    WHERE {{ where_clauses | join(' AND ') }}
+{%- endif %}
+    GROUP BY
+{%- if time_bucket_expr %}
+        {{ time_bucket_expr }},
+{%- endif %}
+{%- for dim in dimensions %}
+        {{ dim }},
+{%- endfor %}
+        customer_unique_id
+) AS customer_orders
+{%- if group_cols %}
+GROUP BY {{ group_cols | join(', ') }}
+{%- endif %}
+{%- else -%}
+WITH customer_orders AS (
+    SELECT
+{%- if time_bucket_expr %}
+        {{ time_bucket_expr }} AS time_bucket,
+{%- endif %}
+{%- for dim in dimensions %}
+        {{ dim }},
+{%- endfor %}
+        customer_unique_id,
+        COUNT(DISTINCT order_id) AS order_cnt
+    FROM dw.order_detail
+{%- if where_clauses %}
+    WHERE {{ where_clauses | join(' AND ') }}
+{%- endif %}
+    GROUP BY
+{%- if time_bucket_expr %}
+        {{ time_bucket_expr }},
+{%- endif %}
+{%- for dim in dimensions %}
+        {{ dim }},
+{%- endfor %}
+        customer_unique_id
+)
+SELECT
+{%- for col in group_cols %}
+    {{ col }},
+{%- endfor %}
+    SUM(CASE WHEN order_cnt >= 2 THEN 1.0 ELSE 0.0 END) / NULLIF(COUNT(*), 0) AS {{ metric_name }}
+FROM customer_orders
+{%- if group_cols %}
+GROUP BY {{ group_cols | join(', ') }}
+{%- endif %}
+{%- if order_by_clauses %}
+ORDER BY {{ order_by_clauses | join(', ') }}
+{%- endif %}
+{%- if limit is not none %}
+LIMIT {{ limit }}
+{%- endif %}
+{%- endif -%}

@@ -1,0 +1,190 @@
+name: chatbi-olist-full
+
+# Shared backend image configuration (SSOT Section 3.1 & 15.2):
+# - Uses Linux `network_mode: host` so containers reach host LLM gateway (:3425),
+#   host GPU bge-m3 embedding service (:8090), PG (:5433), and Redis (:6380).
+# - Mounts shared `./data/storage` volume across API & all Celery workers.
+x-backend-common: &backend-common
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.backend
+  image: chatbi-olist-backend:latest
+  restart: unless-stopped
+  network_mode: host
+  env_file:
+    - path: ../.env
+      required: false
+  environment: &backend-env
+    STORAGE_DIR: /app/data/storage
+    API_HOST: 0.0.0.0
+    API_PORT: "8001"
+    DATABASE_URL: postgresql+asyncpg://app:app@127.0.0.1:5433/chatbi
+    DATABASE_URL_SYNC: postgresql+psycopg://app:app@127.0.0.1:5433/chatbi
+    AGENT_RO_URL: postgresql+psycopg://agent_ro:agent_ro@127.0.0.1:5433/chatbi
+    REDIS_URL: redis://127.0.0.1:6380/0
+    LLM_BASE_URL: http://127.0.0.1:3425/v1
+    EMBEDDING_URL: http://127.0.0.1:8090
+  volumes:
+    - ../data/storage:/app/data/storage
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: chatbi-full-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: chatbi
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - chatbi_full_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d chatbi"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: chatbi-full-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - chatbi_full_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  flower:
+    image: mher/flower:2.0
+    container_name: chatbi-full-flower
+    restart: unless-stopped
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      FLOWER_PORT: "5555"
+    ports:
+      - "127.0.0.1:5555:5555"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  api:
+    <<: *backend-common
+    container_name: chatbi-full-api
+    environment:
+      <<: *backend-env
+      AGENT_RO_POOL_SIZE: "2"
+      AGENT_RO_MAX_OVERFLOW: "1"
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8001"
+      - --workers
+      - "2"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8001/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker-agent:
+    <<: *backend-common
+    container_name: chatbi-full-worker-agent
+    environment:
+      <<: *backend-env
+      AGENT_RO_POOL_SIZE: "4"
+      AGENT_RO_MAX_OVERFLOW: "2"
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - worker
+      - -Q
+      - agent
+      - -P
+      - threads
+      - -c
+      - "8"
+
+  worker-report:
+    <<: *backend-common
+    container_name: chatbi-full-worker-report
+    environment:
+      <<: *backend-env
+      AGENT_RO_POOL_SIZE: "3"
+      AGENT_RO_MAX_OVERFLOW: "1"
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - worker
+      - -Q
+      - report
+      - -P
+      - threads
+      - -c
+      - "4"
+
+  worker-misc:
+    <<: *backend-common
+    container_name: chatbi-full-worker-misc
+    environment:
+      <<: *backend-env
+      AGENT_RO_POOL_SIZE: "3"
+      AGENT_RO_MAX_OVERFLOW: "1"
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - worker
+      - -Q
+      - batch,notify,monitor,maintenance
+      - -P
+      - threads
+      - -c
+      - "4"
+
+  beat:
+    <<: *backend-common
+    container_name: chatbi-full-beat
+    environment:
+      <<: *backend-env
+      AGENT_RO_POOL_SIZE: "1"
+      AGENT_RO_MAX_OVERFLOW: "0"
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - beat
+      - --loglevel=info
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: chatbi-full-nginx
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  chatbi_full_pgdata:
+  chatbi_full_redisdata:

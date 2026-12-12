@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend Lint, Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    env:
+      LLM_MODE: fake
+      LLM_API_KEY: ci-dummy-key
+      JWT_SECRET: ci-test-jwt-secret-at-least-32-bytes-long
+      WEBHOOK_ALLOW_LOCAL_MOCK: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Install backend dependencies
+        run: uv --project backend sync
+
+      - name: Run Ruff lint
+        run: |
+          uv --project backend run ruff check --config backend/pyproject.toml \
+            backend/app scripts tests loadtest
+
+      - name: Run Mypy typecheck
+        working-directory: backend
+        run: uv run mypy app
+
+      - name: Run unit tests (Fake mode, no real LLM)
+        working-directory: backend
+        run: uv run pytest -c pyproject.toml ../tests/unit -v
+
+  frontend:
+    name: Frontend Typecheck & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Production Vite build
+        run: npm run build
+
+  docker-config:
+    name: Validate Docker Compose Configs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate compose.infra.yml
+        run: docker compose -f docker/compose.infra.yml config --quiet
+
+      - name: Validate compose.full.yml
+        run: docker compose -f docker/compose.full.yml config --quiet

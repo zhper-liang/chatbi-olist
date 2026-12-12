@@ -1,0 +1,121 @@
+metrics:
+  # === 订单行粒度（dw.order_item_detail）：支持商品类目与卖家维度 ===
+  - name: gmv
+    label: GMV（商品成交额，不含运费）
+    aliases: [成交额, 销售额, 营业额, GMV]
+    base: dw.order_item_detail
+    expr: SUM(price)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [category_cn, category_en, customer_state, seller_state, seller_id]
+
+  - name: freight_total
+    label: 总运费
+    aliases: [运费, 物流费]
+    base: dw.order_item_detail
+    expr: SUM(freight_value)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [category_cn, customer_state, seller_state]
+
+  - name: item_count
+    label: 商品销量（件数）
+    aliases: [销量, 售出件数, 商品数]
+    base: dw.order_item_detail
+    expr: COUNT(*)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [category_cn, customer_state, seller_state]
+
+  - name: item_order_count
+    label: 含商品订单数（支持品类/卖家维度）
+    aliases: [品类订单数, 卖家订单数]
+    base: dw.order_item_detail
+    expr: COUNT(DISTINCT order_id)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [category_cn, customer_state, seller_state, seller_id]
+
+  - name: avg_order_value
+    label: 客单价（商品成交额 / 订单数）
+    aliases: [客单价, AOV, 笔单价]
+    type: ratio
+    base: dw.order_item_detail
+    numerator: gmv
+    denominator: item_order_count
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [category_cn, customer_state, seller_state]
+
+  # === 订单粒度（dw.order_detail）：支持支付方式与履约指标 ===
+  - name: order_count
+    label: 订单数
+    aliases: [订单量, 单量, 下单数]
+    base: dw.order_detail
+    expr: COUNT(DISTINCT order_id)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [customer_state, order_status, primary_payment_type]
+
+  - name: payment_total
+    label: 实付总额（含运费）
+    aliases: [支付金额, 实付金额, 流水]
+    base: dw.order_detail
+    expr: SUM(payment_total)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [customer_state, primary_payment_type]
+
+  - name: active_customers
+    label: 下单独立用户数
+    aliases: [独立用户数, 买家数, UV]
+    base: dw.order_detail
+    expr: COUNT(DISTINCT customer_unique_id)
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [customer_state]
+
+  - name: late_delivery_rate
+    label: 物流延期率
+    aliases: [延期率, 延迟送达率, 履约延期率]
+    base: dw.order_detail
+    expr: AVG(CASE WHEN is_late THEN 1.0 ELSE 0.0 END)
+    default_filters: ["order_status = 'delivered'"]
+    time_field: purchase_ts
+    dimensions: [customer_state]
+
+  - name: avg_delivery_days
+    label: 平均履约时长（天）
+    aliases: [平均送达天数, 物流时长]
+    base: dw.order_detail
+    expr: AVG(delivery_days)
+    default_filters: ["order_status = 'delivered'", "delivery_days IS NOT NULL"]
+    time_field: purchase_ts
+    dimensions: [customer_state]
+
+  - name: repurchase_rate
+    label: 复购率（基于 customer_unique_id）
+    aliases: [用户复购率, 回头客比例]
+    type: custom_sql
+    base: dw.order_detail
+    template: repurchase_rate.sql.j2
+    default_filters: ["order_status NOT IN ('canceled','unavailable')"]
+    time_field: purchase_ts
+    dimensions: [customer_state]
+
+  # === 评论粒度（dw.review_detail） ===
+  - name: bad_review_rate
+    label: 差评率（1～2 星占比）
+    aliases: [差评占比, 低分率]
+    base: dw.review_detail
+    expr: AVG(CASE WHEN score <= 2 THEN 1.0 ELSE 0.0 END)
+    time_field: purchase_ts
+    dimensions: [category_cn, customer_state, seller_state]
+
+  - name: avg_review_score
+    label: 平均评分
+    aliases: [平均星级, 满意度评分]
+    base: dw.review_detail
+    expr: AVG(score::numeric)
+    time_field: purchase_ts
+    dimensions: [category_cn, customer_state, seller_state]

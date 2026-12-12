@@ -12,10 +12,20 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-celery_app = Celery(
+WORKER_TASK_MODULES: list[str] = [
+    "app.workers.agent_tasks",
+    "app.workers.report_tasks",
+    "app.workers.monitor_tasks",
+    "app.workers.notify_tasks",
+    "app.workers.batch_tasks",
+    "app.workers.maintenance_tasks",
+]
+
+celery_app: Celery = Celery(
     "chatbi_olist",
     broker=settings.redis_url,
     backend=settings.redis_url,
+    include=WORKER_TASK_MODULES,
 )
 
 celery_app.conf.update(
@@ -45,3 +55,8 @@ celery_app.conf.update(
 @celery_app.task(name="app.workers.maintenance_tasks.ping")
 def ping() -> str:
     return "pong"
+
+
+from app.workers.maintenance_tasks import BEAT_SCHEDULE  # noqa: E402
+
+celery_app.conf.beat_schedule = BEAT_SCHEDULE
