@@ -1,0 +1,24 @@
+[project]
+name = "chatbi-embedding-svc"
+version = "0.1.0"
+description = "Local CUDA bge-m3 Embedding Service for ChatBI Olist"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "numpy>=1.26.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "sentence-transformers>=3.3.1",
+    "torch>=2.5.0",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu126", marker = "sys_platform == 'linux'" },
+]

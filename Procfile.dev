@@ -1,0 +1,6 @@
+api: uv --project backend run uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 2
+worker-agent: uv --project backend run celery -A app.workers.celery_app worker -Q agent -P threads -c 8
+worker-report: uv --project backend run celery -A app.workers.celery_app worker -Q report -P threads -c 4
+worker-misc: uv --project backend run celery -A app.workers.celery_app worker -Q batch,notify,monitor,maintenance -P threads -c 4
+beat: uv --project backend run celery -A app.workers.celery_app beat
+embedding: uv --project embedding_svc run uvicorn embedding_svc.main:app --host 127.0.0.1 --port 8090
