@@ -26,3 +26,4 @@ frontend/dist/
 # Misc
 .DS_Store
 *.log
+celerybeat-schedule*

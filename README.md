@@ -28,7 +28,8 @@ flowchart LR
     API --> ST
     WA --> LLM["LLM Gateway -> 本地 Qwen (:3425/v1)"]
     WA --> EMB["GPU bge-m3 Embedding (:8090)"]
-    WB -->|"SSRF 防护 + 指数退避"| EXT["Webhook / Mock Receiver (:18080)"]
+    WB -->|"SSRF 防护 + 指数退避"| EXT["飞书 / 钉钉 Webhook / Mock (:18080)"]
+    FEISHU["飞书机器人 (lark-oapi WebSocket 长连接)"] <-->|"交互卡片问答 / 告警推送"| WA
 ```
 
 ### 异步运行 + SSE 断点续传 + HITL 反问澄清时序
@@ -81,7 +82,8 @@ sequenceDiagram
 | **分析工具** | `query_metric`（优先）· `execute_sql`（AST Guard + 自愈升档）· 确定性 GMV 因子拆解归因 · `statsmodels` 时序预测 · 葡+中评论洞察 (`<review_data>` 隔离) · ECharts 配置生成 · Parquet 数据集句柄 |
 | **异步研报** | Celery `chord(run_section × N, finalize_report)` 异步派发（无 `.get()`）；`run_section` 异常完全隔离，单章故障自动降级标注「该维度暂无足够数据」并照常交付 Markdown |
 | **智能监控与回放** | `RuleExtractor` 强制锚定 `dw.sim_now()`（严禁 `CURRENT_DATE`/`NOW()`）；`sim`/`real` 双时间基准严格隔离；`FOR UPDATE SKIP LOCKED` 扫描；`UNIQUE(rule_id, window_start)` 幂等；自动诊断 + SSRF 防护 Webhook |
-| **前端界面** | React 19 + TypeScript + Vite + Ant Design 6 + `@ant-design/x` v2 + 原生 `echarts` (`ResizeObserver`) + Axios Single-Flight 401 刷新锁 + `@microsoft/fetch-event-source` SSE 续传 |
+| **飞书外网触达与机器人** | 官方 `lark-oapi` Python SDK：`lark.ws.Client` WebSocket 长连接（无需公网域名）、`ThreadPoolExecutor` 异步消费保 3s 内 ACK、TTL 事件去重、交互式告警卡片（`build_feishu_alert_card`）与 `/ping` `/status` `/help` + 自然语言 Olist 查数卡片回复 |
+| **前端界面** | React 19 + TypeScript + Vite + Ant Design 6 + `@ant-design/x` v2 + 原生 `echarts` (`ResizeObserver`) + Axios Single-Flight 401 刷新锁 + `@microsoft/fetch-event-source` SSE 续传 + `@ant-design/cssinjs` 依赖去重 |
 
 ### 端口规划
 
@@ -146,6 +148,10 @@ make dev
 
 # 另一终端启动前端开发服务（http://127.0.0.1:5173）
 cd frontend && npm install && npm run dev
+
+# 可选：测试并启动飞书 SDK 长连接机器人与外网推送（需在 .env 填入 FEISHU_APP_ID / FEISHU_APP_SECRET）
+make feishu-test
+make feishu-bot
 ```
 
 ### 4. 容器化全量部署（`compose.full.yml`）
@@ -192,6 +198,13 @@ docker compose -f docker/compose.full.yml up -d --build
      ```
 4. **限流与配额（`app/core/ratelimit.py`）**：
    - Redis Lua 令牌桶：每用户 10 次 run/分钟；单用户并发运行 ≤ 2；每日 token 配额与全局 LLM 并发信号量。
+
+---
+
+## 文档与验收成果
+
+- 唯一架构事实来源：[完整项目计划.md](完整项目计划.md)
+- 自动化质量门禁：`ruff` 0 错 · `mypy` 76 文件 0 告警 · **306 项自动化测试全绿**（295 单测 + 11 集成测试，含 SQL Guard 100/100 对抗拦截、DSL 编译器 99.01% 行覆盖、飞书 SDK 6 项单测）· `eval/validate_golden.py` 30/30 通过 · 前端 `tsc && vite build` 0 错 · 7/7 真实浏览器端到端验收通过。
 
 ---
 

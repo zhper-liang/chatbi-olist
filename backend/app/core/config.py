@@ -71,6 +71,16 @@ class Settings(BaseSettings):
         default="127.0.0.1:18080",
         alias="WEBHOOK_LOCAL_MOCK_ALLOWLIST",
     )
+
+    # Feishu Bot SDK (lark-oapi)
+    feishu_app_id: str = Field(default="", alias="FEISHU_APP_ID")
+    feishu_app_secret: str = Field(default="", alias="FEISHU_APP_SECRET")
+    feishu_encrypt_key: str = Field(default="", alias="FEISHU_ENCRYPT_KEY")
+    feishu_verification_token: str = Field(default="", alias="FEISHU_VERIFICATION_TOKEN")
+    feishu_domain: str = Field(default="https://open.feishu.cn", alias="FEISHU_DOMAIN")
+    feishu_bot_default_user_id: int = Field(default=1, alias="FEISHU_BOT_DEFAULT_USER_ID")
+    feishu_bot_default_role: str = Field(default="admin", alias="FEISHU_BOT_DEFAULT_ROLE")
+
     cors_origins: list[str] = Field(
         default=[
             "http://localhost:5173",

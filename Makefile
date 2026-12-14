@@ -1,4 +1,4 @@
-.PHONY: infra-up infra-down sync sync-embed probe migrate load-data seed-users dev dev-lite lint typecheck test
+.PHONY: infra-up infra-down sync sync-embed probe migrate load-data seed-users dev dev-lite feishu-test feishu-bot lint typecheck test
 
 infra-up:
 	docker compose -f docker/compose.infra.yml up -d
@@ -29,6 +29,12 @@ dev:
 
 dev-lite:
 	uv --project backend run honcho -f Procfile.lite start
+
+feishu-test:
+	uv --project backend run python scripts/test_feishu_bot.py --check
+
+feishu-bot:
+	uv --project backend run python -m app.workers.feishu_bot
 
 lint:
 	uv --project backend run ruff check --config backend/pyproject.toml backend/app scripts tests
